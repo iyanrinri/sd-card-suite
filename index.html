@@ -20,6 +20,9 @@
             <div class="header-icon">📋</div>
             <h1>SD Card Scanner Suite</h1>
             <p>Pemeriksaan durasi video, verifikasi corrupt file, edit label, dan copy laporan otomatis</p>
+            <div style="margin-top:12px;">
+                <button class="btn btn-outline" onclick="openHistoryFromHome()" style="padding:6px 14px; font-size:0.8rem;">📜 Lihat Riwayat Scan (<span id="homeHistoryBadge">0</span>)</button>
+            </div>
         </header>
 
         <!-- Target Multicam Filename Filter -->
@@ -109,6 +112,9 @@
                     <button class="tab-btn tab-danger" data-tab="integrity" id="tabIntegrity">
                         🔍 Corrupt File (<span id="tabIntegrityBadge">0</span>)
                     </button>
+                    <button class="tab-btn" data-tab="history" id="tabHistory">
+                        📜 Riwayat (<span id="tabHistoryBadge">0</span>)
+                    </button>
                 </div>
 
                 <!-- Statistics Grid -->
@@ -162,6 +168,8 @@
                     </div>
                     <div id="integrityFileList"></div>
                 </div>
+
+                <div id="tabContentHistory" style="display:none;"></div>
 
                 <!-- Pratinjau Hasil Copy Clipboard -->
                 <div class="preview-box" id="clipboardPreviewBox">

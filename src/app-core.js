@@ -788,6 +788,7 @@
                 });
             }
 
+            saveScanToHistory();
             renderResultsView();
             showToast(`✅ Berhasil memindai ${activeDrives.length} drive!`, 'success');
         }
@@ -967,6 +968,7 @@
 
         function switchDrive(driveLabel) {
             selectedScannerDrive = driveLabel;
+            saveScanToHistory();
             renderResultsView();
         }
 
@@ -987,6 +989,7 @@
             const timeFilterCard = document.getElementById('timeFilterCard');
             const tabContentFolders = document.getElementById('tabContentFolders');
             const tabContentIntegrity = document.getElementById('tabContentIntegrity');
+            const tabContentHistory = document.getElementById('tabContentHistory');
             const statsGrid = document.getElementById('statsGrid');
             const btnCopyCorrupt = document.getElementById('btnCopyCorrupt');
             const btnExportCorruptCsv = document.getElementById('btnExportCorruptCsv');
@@ -1002,7 +1005,28 @@
             document.getElementById('tabRecording9to13Badge').textContent = getRecordingTimeFilteredData(driveData).totalVideos || 0;
             document.getElementById('tabAllMp4Badge').textContent = driveData.allMp4?.totalVideos || 0;
             document.getElementById('tabIntegrityBadge').textContent = driveData.integrity?.corrupt || 0;
+            const historyList = JSON.parse(localStorage.getItem('sdcard_suite_history') || '[]');
+            const historyBadge = document.getElementById('tabHistoryBadge');
+            if (historyBadge) historyBadge.textContent = historyList.length;
             document.getElementById('scanTimestampInfo').textContent = `Scan selesai: ${driveData.timestamp || '-'}`;
+
+            if (tabContentHistory) tabContentHistory.style.display = 'none';
+
+            if (scannerTab === 'history') {
+                timeFilterCard.style.display = 'none';
+                tabContentFolders.style.display = 'none';
+                tabContentIntegrity.style.display = 'none';
+                if (tabContentHistory) tabContentHistory.style.display = 'block';
+                btnCopyCorrupt.style.display = 'none';
+                btnExportCorruptCsv.style.display = 'none';
+                btnCopyCurrentDrive.style.display = 'none';
+                btnCopyAllDrives.style.display = 'none';
+                btnCopyHoursCurrent.style.display = 'none';
+                btnCopyHoursAll.style.display = 'none';
+                statsGrid.innerHTML = '';
+                renderHistoryTab();
+                return;
+            }
 
             if (scannerTab === 'integrity') {
                 timeFilterCard.style.display = 'none';
@@ -1518,9 +1542,12 @@
         }
 
         function backToQueue() {
-            resultsEl.classList.remove('show');
-            uploadZone.style.display = 'block';
-            topFilterSection.style.display = 'flex';
+            const resEl = document.getElementById('results');
+            const upEl = document.getElementById('uploadZone');
+            const topEl = document.getElementById('topFilterSection');
+            if (resEl) resEl.classList.remove('show');
+            if (upEl) upEl.style.display = 'block';
+            if (topEl) topEl.style.display = 'flex';
             renderDriveQueue();
         }
 
@@ -1539,39 +1566,52 @@
 
         async function syncToDashboard() {
             try {
-                if (activeDrives.length === 0) {
-                    showToast("Tidak ada hasil pemindaian drive untuk disinkronkan.", "error");
+                const apiUrl = window.__API_URL__;
+                if (!apiUrl) {
+                    showToast("VITE_API_URL belum diatur di .env", "error");
                     return;
                 }
 
-                showToast(`Memulai sinkronisasi ${activeDrives.length} drive ke Dashboard...`, "info");
-                const dashboardUrl = "/api/telemetry/import-scan";
-                let successCount = 0;
+                const history = JSON.parse(localStorage.getItem('sdcard_suite_history') || '[]');
+                const targetItems = activeDrives.length > 0
+                    ? history.filter(h => activeDrives.includes(h.driveLabel))
+                    : history;
 
-                for (const label of activeDrives) {
-                    const scanPayload = scans[label];
-                    if (!scanPayload) continue;
-
-                    try {
-                        const res = await fetch(dashboardUrl, {
-                            method: 'POST',
-                            headers: { 'Content-Type': 'application/json' },
-                            body: JSON.stringify({
-                                usb_label: label,
-                                scan_result: scanPayload
-                            })
-                        });
-                        if (res.ok) successCount++;
-                    } catch (e) {}
+                const hoursRows = [];
+                const summaryRows = [];
+                for (const item of targetItems) {
+                    if (item.hoursText) {
+                        for (const line of item.hoursText.split('\n')) {
+                            if (line.trim()) hoursRows.push(line.split('\t'));
+                        }
+                    }
+                    if (item.summaryText) {
+                        for (const line of item.summaryText.split('\n')) {
+                            if (line.trim()) summaryRows.push(line.split('\t').slice(0, 5));
+                        }
+                    }
                 }
 
-                if (successCount === activeDrives.length) {
-                    showToast(`✅ Sukses! ${successCount} drive berhasil disinkronkan ke Dashboard!`, "success");
-                } else if (successCount > 0) {
-                    showToast(`⚠️ Parsial! ${successCount}/${activeDrives.length} drive berhasil disinkronkan.`, "warning");
-                } else {
-                    showToast("ℹ️ Data siap di-sync saat terkoneksi ke Dashboard Server.", "info");
+                if (hoursRows.length === 0 && summaryRows.length === 0) {
+                    showToast("Tidak ada data untuk disinkronkan.", "warning");
+                    return;
                 }
+
+                showToast(`Mengirim ${hoursRows.length} baris Hours & ${summaryRows.length} baris SD Card ke Google Sheet...`, "info");
+
+                await fetch(apiUrl, {
+                    method: 'POST',
+                    mode: 'no-cors',
+                    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                    body: JSON.stringify({
+                        batches: [
+                            { sheetName: 'Hours', startCol: 2, rows: hoursRows },
+                            { sheetName: 'SD Card', startCol: 4, rows: summaryRows }
+                        ]
+                    })
+                });
+
+                showToast(`✅ Sukses! Data dikirim ke sheet Hours (B:J) & SD Card (D:H)!`, "success");
             } catch (err) {
                 showToast(`❌ Error: ${err.message || 'Koneksi gagal'}`, "error");
             }
@@ -1591,3 +1631,211 @@ Object.assign(window, {
     closeVideoModal,
     syncToDashboard,
 });
+
+// ==================== SCAN HISTORY (ANTI-DUPLICATE UPSERT) ====================
+function saveScanToHistory() {
+    const history = JSON.parse(localStorage.getItem('sdcard_suite_history') || '[]');
+    const nowIso = formatJakartaDateISO(Date.now());
+
+    for (const label of activeDrives) {
+        const driveData = scans[label];
+        if (!driveData) continue;
+        const bizName = getBusinessNameForDrive(label) || label;
+        const key = `${bizName}|${label}|${nowIso}`;
+        const reportData = getAutoDetectReportData(driveData);
+
+        // Build summary & hours text for this drive
+        const hoursLines = [];
+        const folderSources = [reportData.folders, driveData.mcapData?.folders, driveData.allMp4?.folders];
+        let targetFolders = {};
+        for (const src of folderSources) {
+            if (src && Object.keys(src).length > 0) {
+                targetFolders = src;
+                break;
+            }
+        }
+        const corruptCount = driveData.integrity?.corrupt || 0;
+        const sdCardCount = Object.keys(targetFolders).length || 1;
+        const totalVidCount = reportData.totalVideos || driveData.mcapData?.totalVideos || 0;
+        const statusText = 'Uploading';
+        const summaryLine = `${bizName}\t${corruptCount}\t${sdCardCount}\t${totalVidCount}\t${statusText}`;
+        for (const [folder, folderData] of Object.entries(targetFolders)) {
+            const items = folderData.items || [];
+            if (items.length === 0) continue;
+            let totalDur = 0;
+            let minStart = null;
+            let maxEnd = null;
+            let cmName = getDeviceNameForDrive(label) || folder;
+            for (const v of items) {
+                const dur = Number(v.duration) || 0;
+                totalDur += dur;
+                const ext = extractDeviceInfoAndDate(v, folder, nowIso);
+                if (!getDeviceNameForDrive(label) && ext.dName) cmName = ext.dName;
+                const sMs = v.started_epoch_ms ? (Number(v.started_epoch_ms) > 1e11 ? Number(v.started_epoch_ms) : Number(v.started_epoch_ms) * 1000) : (v.lastModified || Date.now());
+                const eMs = sMs + dur * 1000;
+                if (minStart === null || sMs < minStart) minStart = sMs;
+                if (maxEnd === null || eMs > maxEnd) maxEnd = eMs;
+            }
+            const startRecDate = formatUTCDateISO(minStart) || nowIso;
+            const endRecDate = formatUTCDateISO(maxEnd) || nowIso;
+            hoursLines.push(`${bizName}\t${nowIso}\t${cmName}\t${startRecDate}\t${formatUTCTimeHMS(minStart)}\t${endRecDate}\t${formatUTCTimeHMS(maxEnd)}\t${items.length}\t${formatDurationDec(totalDur).replace('.', ',')}\t${formatHoursHM(totalDur)}`);
+        }
+
+        const entry = {
+            key,
+            bizName,
+            driveLabel: label,
+            date: nowIso,
+            updatedAt: new Date().toLocaleTimeString('id-ID'),
+            totalVideos: reportData.totalVideos || 0,
+            totalDurationSec: reportData.totalDuration || 0,
+            corruptCount: driveData.integrity?.corrupt || 0,
+            summaryText: summaryLine,
+            hoursText: hoursLines.join('\n'),
+        };
+
+        const existingIdx = history.findIndex(h => h.key === key);
+        if (existingIdx >= 0) {
+            history[existingIdx] = entry;
+        } else {
+            history.unshift(entry);
+        }
+    }
+
+    localStorage.setItem('sdcard_suite_history', JSON.stringify(history.slice(0, 100)));
+    const badge = document.getElementById('tabHistoryBadge');
+    if (badge) badge.textContent = Math.min(history.length, 100);
+}
+
+function renderHistoryTab() {
+    const container = document.getElementById('tabContentHistory');
+    if (!container) return;
+    const history = JSON.parse(localStorage.getItem('sdcard_suite_history') || '[]');
+
+    if (history.length === 0) {
+        container.innerHTML = `<div style="text-align:center; padding:40px; color:var(--text-muted);">Belum ada riwayat scan tersimpan.</div>`;
+        return;
+    }
+
+    container.innerHTML = `
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; flex-wrap:wrap; gap:8px;">
+            <span style="font-size:0.82rem; color:var(--text-secondary);">Menampilkan ${history.length} riwayat (otomatis update jika scan ulang di hari yang sama)</span>
+            <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                <button class="btn btn-outline" onclick="copyAllHistorySummary()" style="padding:4px 10px; font-size:0.75rem;">📋 Copy Laporan Semua</button>
+                <button class="btn btn-outline" onclick="copyAllHistoryHours()" style="padding:4px 10px; font-size:0.75rem; color:var(--cyan);">⏱️ Copy Hours Semua</button>
+                <button class="btn btn-outline" onclick="clearAllHistory()" style="padding:4px 10px; font-size:0.75rem; color:#f87171;">🗑️ Hapus Semua</button>
+            </div>
+        </div>
+        <div style="display:flex; flex-direction:column; gap:8px;">
+            ${history.map((h, idx) => `
+                <div class="drive-item" style="justify-content:space-between; flex-wrap:wrap; gap:10px;">
+                    <div style="display:flex; flex-direction:column; gap:2px;">
+                        <div style="font-weight:700; font-size:0.9rem; color:#fff;">
+                            ${h.bizName} <span style="color:var(--text-muted); font-weight:400;">(${h.driveLabel})</span>
+                        </div>
+                        <div style="font-size:0.75rem; color:var(--text-secondary);">
+                            📅 ${h.date} • 🕒 ${h.updatedAt} • 🎬 ${h.totalVideos} file • ⏱️ ${formatHoursHM(h.totalDurationSec)} • ❌ ${h.corruptCount} corrupt
+                        </div>
+                    </div>
+                    <div style="display:flex; gap:6px; align-items:center;">
+                        <button class="btn btn-outline" onclick="copyHistoryItem(${idx}, 'summary')" style="padding:4px 10px; font-size:0.75rem;">📋 Copy Laporan</button>
+                        <button class="btn btn-outline" onclick="copyHistoryItem(${idx}, 'hours')" style="padding:4px 10px; font-size:0.75rem; color:var(--cyan);">⏱️ Copy Hours</button>
+                        <button class="drive-remove" onclick="deleteHistoryItem(${idx})" title="Hapus">✕</button>
+                    </div>
+                </div>
+            `).join('')}
+        </div>
+    `;
+}
+
+function copyHistoryItem(idx, type) {
+    const history = JSON.parse(localStorage.getItem('sdcard_suite_history') || '[]');
+    const item = history[idx];
+    if (!item) return;
+    const text = type === 'hours' ? item.hoursText : item.summaryText;
+    if (!text) {
+        showToast('Data kosong untuk item ini', 'warning');
+        return;
+    }
+    copyToClipboard(text, type === 'hours' ? `Hours (${item.bizName})` : `Laporan (${item.bizName})`);
+}
+
+function deleteHistoryItem(idx) {
+    const history = JSON.parse(localStorage.getItem('sdcard_suite_history') || '[]');
+    history.splice(idx, 1);
+    localStorage.setItem('sdcard_suite_history', JSON.stringify(history));
+    const badge = document.getElementById('tabHistoryBadge');
+    if (badge) badge.textContent = history.length;
+    renderHistoryTab();
+}
+
+function clearAllHistory() {
+    localStorage.removeItem('sdcard_suite_history');
+    const badge = document.getElementById('tabHistoryBadge');
+    if (badge) badge.textContent = '0';
+    renderHistoryTab();
+    showToast('Semua riwayat dihapus', 'success');
+}
+
+Object.assign(window, {
+    copyHistoryItem,
+    deleteHistoryItem,
+    clearAllHistory,
+});
+
+function openHistoryFromHome() {
+    const resEl = document.getElementById('results');
+    const upEl = document.getElementById('uploadZone');
+    const topEl = document.getElementById('topFilterSection');
+    if (upEl) upEl.style.display = 'none';
+    if (topEl) topEl.style.display = 'none';
+    if (resEl) resEl.classList.add('show');
+    scannerTab = 'history';
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === 'history'));
+    const tabContentFolders = document.getElementById('tabContentFolders');
+    const tabContentIntegrity = document.getElementById('tabContentIntegrity');
+    const tabContentHistory = document.getElementById('tabContentHistory');
+    const timeFilterCard = document.getElementById('timeFilterCard');
+    if (timeFilterCard) timeFilterCard.style.display = 'none';
+    if (tabContentFolders) tabContentFolders.style.display = 'none';
+    if (tabContentIntegrity) tabContentIntegrity.style.display = 'none';
+    if (tabContentHistory) tabContentHistory.style.display = 'block';
+    ['btnCopyCorrupt', 'btnExportCorruptCsv', 'btnCopyCurrentDrive', 'btnCopyAllDrives', 'btnCopyHoursCurrent', 'btnCopyHoursAll'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.style.display = 'none';
+    });
+    document.getElementById('statsGrid').innerHTML = '';
+    renderHistoryTab();
+}
+
+const initHist = JSON.parse(localStorage.getItem('sdcard_suite_history') || '[]');
+const homeBadgeEl = document.getElementById('homeHistoryBadge');
+if (homeBadgeEl) homeBadgeEl.textContent = initHist.length;
+
+Object.assign(window, { openHistoryFromHome });
+
+function copyAllHistoryHours() {
+    const history = JSON.parse(localStorage.getItem('sdcard_suite_history') || '[]');
+    const allHours = history.map(h => h.hoursText).filter(Boolean).join('\n');
+    if (!allHours) {
+        showToast('Belum ada data hours di riwayat', 'warning');
+        return;
+    }
+    copyToClipboard(allHours, `Hours Semua Riwayat (${history.length} drive)`);
+    showToast(`✅ Hours dari ${history.length} riwayat disalin ke clipboard!`, 'success');
+}
+
+Object.assign(window, { copyAllHistoryHours });
+
+function copyAllHistorySummary() {
+    const history = JSON.parse(localStorage.getItem('sdcard_suite_history') || '[]');
+    const allSummary = history.map(h => h.summaryText).filter(Boolean).join('\n');
+    if (!allSummary) {
+        showToast('Belum ada data laporan di riwayat', 'warning');
+        return;
+    }
+    copyToClipboard(allSummary, `Laporan Semua Riwayat (${history.length} drive)`);
+    showToast(`✅ Laporan dari ${history.length} riwayat disalin ke clipboard!`, 'success');
+}
+
+Object.assign(window, { copyAllHistorySummary });

@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SD Card Scanner Suite</title>
+    <meta name="description" content="Tool untuk memeriksa durasi video, integritas corrupt file, edit label drive, dan copy laporan otomatis">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/src/styles/main.css">
+</head>
+<body>
+    <div class="bg-effects">
+        <div class="orb"></div>
+        <div class="orb"></div>
+        <div class="orb"></div>
+    </div>
+
+    <div class="container">
+        <header class="header">
+            <div class="header-icon">📋</div>
+            <h1>SD Card Scanner Suite</h1>
+            <p>Pemeriksaan durasi video, verifikasi corrupt file, edit label, dan copy laporan otomatis</p>
+        </header>
+
+        <!-- Target Multicam Filename Filter -->
+        <div class="filter-section" id="topFilterSection">
+            <label>🔍 Target File Multicam:</label>
+            <input type="text" id="targetNameFilter" value="recording.mp4" placeholder="recording.mp4">
+            <span class="hint">Nama file target untuk dihitung di tab Multi Cam &amp; Filter Record Time (default: recording.mp4)</span>
+        </div>
+
+        <!-- Upload & Drive Selection Zone -->
+        <div class="upload-zone" id="uploadZone">
+            <span class="upload-icon">📂</span>
+            <h3>Pilih Folder / Drive SD Card</h3>
+            <p>Pilih folder atau drive SD Card lokal yang sudah dicolok ke laptop. Bisa tambah beberapa drive sekaligus.</p>
+            <div class="upload-buttons">
+                <button class="btn-select" id="btnSelect">📂 Pilih Folder / Drive SD Card</button>
+            </div>
+            <input type="file" id="multiDriveInput" webkitdirectory directory multiple style="display:none">
+        </div>
+
+        <!-- Drive Queue & Label Settings -->
+        <div class="drive-queue" id="driveQueue">
+            <h3>
+                <span>🔌 Drive Ditambahkan (<span id="driveCount">0</span>)</span>
+                <span style="font-size:0.75rem; font-weight:normal; color:var(--text-muted);">Atur nama bisnis, device, dan tipe sebelum/setelah scan</span>
+            </h3>
+
+            <div class="bulk-bar" id="queueBulkBar">
+                <label style="display:flex; align-items:center; gap:6px; font-size:0.78rem; color:var(--text-secondary); cursor:pointer;">
+                    <input type="checkbox" id="bulkSelectAll" checked onchange="toggleAllDrivesSelection(this.checked)">
+                    Pilih Semua
+                </label>
+                <span style="font-size:0.8rem; font-weight:bold; color:var(--cyan);">✨ Edit Massal:</span>
+                <input type="text" id="bulkBizNameInput" placeholder="Set Nama Bisnis untuk semua..." class="drive-item-input" style="flex:1; min-width:180px;">
+                <input type="text" id="bulkDevNameInput" placeholder="Device (e.g L-01)" class="drive-item-input" style="max-width:130px;">
+                <select id="bulkTypeSelect" class="drive-item-input">
+                    <option value="">-- Set Tipe --</option>
+                    <option value="Multi Cam">🎯 Multi Cam</option>
+                    <option value="Wristcam(L)">Wristcam(L)</option>
+                    <option value="Wristcam(R)">Wristcam(R)</option>
+                </select>
+                <button class="btn btn-primary" id="btnApplyBulkQueue" style="padding:6px 12px; font-size:0.78rem;">🚀 Terapkan</button>
+            </div>
+
+            <div class="drive-list" id="driveList"></div>
+            
+            <div class="drive-actions">
+                <button class="btn btn-outline" id="btnAddMore">➕ Tambah Drive Lain</button>
+                <button class="btn btn-primary" id="btnScanAll">🚀 Scan Semua Drive</button>
+            </div>
+        </div>
+
+        <!-- Loading State -->
+        <div class="loading" id="loading">
+            <div class="spinner"></div>
+            <p style="font-weight:600; font-size:1rem; margin-bottom:4px;">Sedang memindai dan memverifikasi file...</p>
+            <p class="progress-text" id="progressText" style="color:var(--text-muted); font-size:0.85rem;">Mempersiapkan...</p>
+            <div class="progress-bar-wrap">
+                <div class="progress-bar-fill" id="progressBar"></div>
+            </div>
+        </div>
+
+        <!-- Main Results UI -->
+        <div class="results" id="results">
+            <div class="main-card">
+                <div class="drive-selector-bar" id="driveSelectorBar">
+                    <span style="font-size:0.8rem; font-weight:bold; color:var(--text-muted); margin-right:4px;">Drive Aktif:</span>
+                    <div id="drivePillsContainer" style="display:flex; gap:6px; flex-wrap:wrap; flex:1;"></div>
+                    <button class="btn btn-outline" onclick="backToQueue()" style="padding:4px 10px; font-size:0.75rem; margin-left:auto;">⬅️ Kembali</button>
+                    <button class="btn btn-outline" onclick="doReset()" style="padding:4px 10px; font-size:0.75rem;">🔄 Scan Ulang</button>
+                </div>
+
+                <!-- 5 Scanner Tabs Navigation -->
+                <div class="tab-nav">
+                    <button class="tab-btn active" data-tab="mcap" id="tabMcap">
+                        📦 .mcap / .mcap.enc (<span id="tabMcapBadge">0</span>)
+                    </button>
+                    <button class="tab-btn" data-tab="recording" id="tabRecording">
+                        🎯 Multi Cam (<span id="tabRecordingBadge">0</span>)
+                    </button>
+                    <button class="tab-btn" data-tab="recording9to13" id="tabRecording9to13">
+                        ⏰ Filter Record Time (<span id="tabRecording9to13Badge">0</span>)
+                    </button>
+                    <button class="tab-btn" data-tab="allmp4" id="tabAllMp4">
+                        📹 Wrist Cam (<span id="tabAllMp4Badge">0</span>)
+                    </button>
+                    <button class="tab-btn tab-danger" data-tab="integrity" id="tabIntegrity">
+                        🔍 Corrupt File (<span id="tabIntegrityBadge">0</span>)
+                    </button>
+                </div>
+
+                <!-- Statistics Grid -->
+                <div class="summary-grid" id="statsGrid"></div>
+
+                <!-- Time Filter Settings -->
+                <div class="time-filter-card" id="timeFilterCard" style="display:none;">
+                    <div style="display:flex; align-items:center; gap:8px;">
+                        <span style="font-size:1.2rem;">⏱️</span>
+                        <div>
+                            <h4 style="font-size:0.9rem; color:#fff;">Filter Jam Modifikasi</h4>
+                            <p style="font-size:0.75rem; color:var(--text-muted);">Saring file target berdasarkan rentang jam modifikasi</p>
+                        </div>
+                    </div>
+                    <div style="display:flex; align-items:center; gap:10px; font-size:0.85rem;">
+                        <label style="color:var(--text-muted);">Mulai:</label>
+                        <input type="time" id="startTimeFilter" value="09:00" style="padding:5px 8px; background:#0b0f19; border:1px solid var(--card-border); border-radius:6px; color:#fff;" />
+                        <label style="color:var(--text-muted); margin-left:8px;">Selesai:</label>
+                        <input type="time" id="endTimeFilter" value="13:00" style="padding:5px 8px; background:#0b0f19; border:1px solid var(--card-border); border-radius:6px; color:#fff;" />
+                    </div>
+                </div>
+
+                <!-- Action Toolbar -->
+                <div class="toolbar">
+                    <span style="font-size:0.8rem; color:var(--text-muted);" id="scanTimestampInfo">Scan selesai: -</span>
+                    <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                        <button class="btn btn-outline" id="btnCopyCurrentDrive">📋 Copy Laporan</button>
+                        <button class="btn btn-primary" id="btnCopyAllDrives">📋 Copy Laporan Semua Drive</button>
+                        <button class="btn btn-outline" id="btnCopyHoursCurrent" style="border-color:rgba(34,211,238,0.4); color:var(--cyan);">⏱️ Copy Hours</button>
+                        <button class="btn btn-primary" id="btnCopyHoursAll" style="background:linear-gradient(135deg, #0ea5e9, #6366f1);">⏱️ Copy Hours Semua Drive</button>
+                        <button class="btn btn-outline" id="btnCopyCorrupt" style="display:none;">📋 Copy Daftar Corrupt</button>
+                        <button class="btn btn-primary" id="btnExportCorruptCsv" style="display:none;">📥 Export CSV Corrupt</button>
+                        <button class="btn btn-success" id="btnSyncDashboard" onclick="syncToDashboard()">⚡ Sync ke Dashboard</button>
+                    </div>
+                </div>
+
+                <!-- Content View -->
+                <div id="tabContentFolders" class="folder-list"></div>
+
+                <div id="tabContentIntegrity" style="display:none;">
+                    <div style="display:flex; gap:6px; margin-bottom:14px;">
+                        <button class="btn btn-outline filter-integrity-btn active" data-filter="all" style="padding:5px 12px; font-size:0.75rem;">
+                            Semua (<span id="countIntegAll">0</span>)
+                        </button>
+                        <button class="btn btn-outline filter-integrity-btn" data-filter="healthy" style="padding:5px 12px; font-size:0.75rem;">
+                            ✅ Sehat (<span id="countIntegHealthy">0</span>)
+                        </button>
+                        <button class="btn btn-outline filter-integrity-btn" data-filter="corrupt" style="padding:5px 12px; font-size:0.75rem; color:#f87171;">
+                            ❌ Corrupt (<span id="countIntegCorrupt">0</span>)
+                        </button>
+                    </div>
+                    <div id="integrityFileList"></div>
+                </div>
+
+                <!-- Pratinjau Hasil Copy Clipboard -->
+                <div class="preview-box" id="clipboardPreviewBox">
+                    <div style="display:flex; justify-content:space-between; align-items:center;">
+                        <span style="font-size:0.82rem; font-weight:700; color:var(--cyan);" id="clipboardPreviewTitle">📋 Hasil Teks yang Disalin ke Clipboard:</span>
+                        <button class="btn btn-outline" style="padding:3px 8px; font-size:0.72rem;" onclick="document.getElementById('clipboardPreviewBox').classList.remove('show')">Tutup</button>
+                    </div>
+                    <pre id="clipboardPreviewContent"></pre>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="toast-container" id="toastContainer"></div>
+
+    <!-- Video Modal Player -->
+    <div class="video-modal-overlay" id="videoModalOverlay" onclick="closeVideoModal(event)">
+        <div class="video-modal" onclick="event.stopPropagation()">
+            <div class="video-modal-header">
+                <span id="videoModalTitle" style="font-weight:bold; font-size:0.95rem; color:var(--cyan); text-overflow:ellipsis; overflow:hidden; white-space:nowrap; max-width:85%;">
+                    📺 Play Video
+                </span>
+                <button class="video-modal-close" onclick="closeVideoModal()">✕</button>
+            </div>
+            <div id="videoContainer" style="width:100%; aspect-ratio:16/9; background:#000; display:flex; align-items:center;">
+                <video id="videoModalPlayer" controls autoplay style="width:100%; height:100%; object-fit:contain;"></video>
+            </div>
+            <div id="mcapInfoContainer" style="display:none; padding:20px; background:#111827; color:#fff;"></div>
+        </div>
+    </div>
+
+    <script type="module" src="/src/main.ts"></script>
+</body>
+</html>

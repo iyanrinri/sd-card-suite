@@ -1656,9 +1656,12 @@ function saveScanToHistory() {
         }
         const corruptCount = driveData.integrity?.corrupt || 0;
         const sdCardCount = Object.keys(targetFolders).length || 1;
-        const totalVidCount = reportData.totalVideos || driveData.mcapData?.totalVideos || 0;
+        const dType = getDriveTypeForDrive(label);
+        const isWristcam = dType === 'Wristcam(L)' || dType === 'Wristcam(R)';
+        const wristcamCount = isWristcam ? sdCardCount : 0;
+        const multicamCount = isWristcam ? 0 : sdCardCount;
         const statusText = 'Uploading';
-        const summaryLine = `${bizName}\t${corruptCount}\t${sdCardCount}\t${totalVidCount}\t${statusText}`;
+        const summaryLine = `${bizName}\t${wristcamCount}\t${multicamCount}\t${sdCardCount}\t${statusText}`;
         for (const [folder, folderData] of Object.entries(targetFolders)) {
             const items = folderData.items || [];
             if (items.length === 0) continue;

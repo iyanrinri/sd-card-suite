@@ -156,7 +156,7 @@
         }
 
         function formatDurationDec(sec) {
-            return (!sec || !isFinite(sec)) ? '0 jam' : `${(sec / 3600).toFixed(2)} jam`;
+            return (!sec || !isFinite(sec)) ? '0' : `${(sec / 3600).toFixed(2)}`;
         }
 
         function formatSize(bytes) {
@@ -1249,7 +1249,7 @@
             const container = document.getElementById('mcapInfoContainer');
             const isEnc = item.name.toLowerCase().endsWith('.mcap.enc');
             const dateStr = item.started_epoch_ms ? new Date(Number(item.started_epoch_ms)).toLocaleString('id-ID', { timeZone: 'Asia/Jakarta' }) + ' WIB' : (item.lastModified ? new Date(item.lastModified).toLocaleString('id-ID') : '-');
-            const durationFmt = `${formatFileDuration(item.duration)} (${(item.duration / 3600).toFixed(2)} jam)`;
+            const durationFmt = `${formatFileDuration(item.duration)} (${(item.duration / 3600).toFixed(2)})`;
             const sidecarStatus = item.sidecarMeta ? `✅ Terhubung (${item.recording_id || 'OK'})` : `⚠️ Estimasi (Sidecar JSON tidak ditemukan)`;
 
             container.innerHTML = `

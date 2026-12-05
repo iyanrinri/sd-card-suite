@@ -499,9 +499,9 @@
 
         document.getElementById('btnApplyBulkQueue').addEventListener('click', () => {
             if (driveHandles.length === 0) return;
-            const bName = document.getElementById('bulkBizNameInput').value.trim();
-            const dName = document.getElementById('bulkDevNameInput').value.trim();
-            const dType = document.getElementById('bulkTypeSelect').value;
+            const bName = document.getElementById('bulkBizNameInput')?.value.trim() || '';
+            const dName = document.getElementById('bulkDevNameInput')?.value.trim() || '';
+            const dType = document.getElementById('bulkTypeSelect')?.value || '';
 
             if (!bName && !dName && !dType) {
                 showToast('Isi nama bisnis, device, atau tipe terlebih dahulu', 'warning');

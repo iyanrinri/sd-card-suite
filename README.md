@@ -93,6 +93,55 @@ Hasil `.exe` berada di `dist\SDCardScanner\SDCardScanner.exe`.
 
 ---
 
+## 🐧 Cara Install & Jalankan di Linux (Ubuntu/Debian)
+
+> `pywebview` di Linux membutuhkan GTK dan WebKit2GTK. Install dependensi sistem terlebih dahulu:
+> ```bash
+> sudo apt update
+> sudo apt install -y python3-venv python3-gi python3-gi-cairo gir1.2-gtk-3.0 gir1.2-webkit2-4.1
+> ```
+> *(Jika `gir1.2-webkit2-4.1` tidak tersedia, gunakan `gir1.2-webkit2-4.0`.)*
+
+```bash
+# 1. Install dependensi frontend & build
+npm install
+npm run build
+
+# 2. Buat virtual environment & install dependensi Python
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+
+# 3. Jalankan aplikasi desktop
+python app.py
+```
+
+### Build menjadi Binary Linux
+```bash
+source .venv/bin/activate
+pyinstaller --noconfirm --windowed --add-data "dist:dist" --name "SDCardScanner" app.py
+```
+Hasil aplikasi berada di `dist/SDCardScanner/SDCardScanner`.
+
+### Daftarkan ke Menu Aplikasi Linux (Opsional)
+Buat file `~/.local/share/applications/sdcardscanner.desktop`:
+```ini
+[Desktop Entry]
+Name=SD Card Scanner
+Comment=Aplikasi reporting SD Card
+Exec=/path/lengkap/ke/dist/SDCardScanner/SDCardScanner
+Terminal=false
+Type=Application
+Categories=Utility;
+```
+Lalu aktifkan dengan:
+```bash
+chmod +x ~/.local/share/applications/sdcardscanner.desktop
+update-desktop-database ~/.local/share/applications/
+```
+
+---
+
 ## 📁 Struktur Project
 ```text
 ├── app.py              # Entrypoint desktop Python (pywebview + folder picker + MP4 parser)

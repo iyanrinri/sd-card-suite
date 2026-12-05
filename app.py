@@ -142,4 +142,4 @@ if __name__ == "__main__":
         height=820,
         js_api=bridge,
     )
-    webview.start(debug=("--dev" in sys.argv), private_mode=False)
+    webview.start(debug=("--dev" in sys.argv), private_mode=True)

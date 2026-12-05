@@ -467,7 +467,6 @@
                     <span>💾</span>
                     <input type="text" class="drive-item-input" value="${h.name}" onchange="updateDriveItem(${i}, 'name', this.value)" style="font-weight:bold; min-width:140px;" title="Nama Drive / USB">
                     <input type="text" class="drive-item-input" value="${curBiz}" placeholder="Nama Bisnis..." onchange="updateDriveItem(${i}, 'biz', this.value)" style="flex:1; min-width:160px;" title="Nama Bisnis">
-                    <input type="text" class="drive-item-input" value="${curDev}" placeholder="Device (L-01)" onchange="updateDriveItem(${i}, 'dev', this.value)" style="max-width:110px;" title="Device Name">
                     <select class="drive-item-input" onchange="updateDriveItem(${i}, 'type', this.value)">
                         <option value="Multi Cam" ${curType === 'Multi Cam' ? 'selected' : ''}>🎯 Multi Cam</option>
                         <option value="Wristcam(L)" ${curType === 'Wristcam(L)' ? 'selected' : ''}>Wristcam(L)</option>

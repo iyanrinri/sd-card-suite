@@ -1611,6 +1611,7 @@
                 });
 
                 showToast(`✅ Sukses! Data dikirim ke sheet Hours (B:J) & SD Card (D:H)!`, "success");
+                doReset();
             } catch (err) {
                 showToast(`❌ Error: ${err.message || 'Koneksi gagal'}`, "error");
             }
@@ -1841,3 +1842,15 @@ function copyAllHistorySummary() {
 }
 
 Object.assign(window, { copyAllHistorySummary });
+
+function resetAllLocalData() {
+    localStorage.clear();
+    driveLabels = {};
+    driveTypes = {};
+    driveDevices = {};
+    businessNames = {};
+    doReset();
+    showToast('🗑️ Semua data lokal berhasil di-reset!', 'success');
+}
+
+Object.assign(window, { resetAllLocalData });

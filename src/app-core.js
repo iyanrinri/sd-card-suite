@@ -473,7 +473,7 @@
                     <input type="checkbox" ${isSelected ? 'checked' : ''} onchange="toggleDriveSelection(${i}, this.checked)" title="Pilih untuk Edit Massal" style="cursor:pointer;">
                     <span>💾</span>
                     <input type="text" class="drive-item-input" value="${h.name}" onchange="updateDriveItem(${i}, 'name', this.value)" style="font-weight:bold; min-width:140px;" title="Nama Drive / USB">
-                    <input type="text" class="drive-item-input" value="${curBiz}" placeholder="Nama Bisnis..." onchange="updateDriveItem(${i}, 'biz', this.value)" style="flex:1; min-width:160px;" title="Nama Bisnis">
+                    <input type="text" class="drive-item-input" value="${curBiz}" placeholder="Nama Bisnis..." readonly style="flex:1; min-width:160px; cursor:default; opacity:0.85;" title="Nama Bisnis">
                     <select class="drive-item-input" onchange="updateDriveItem(${i}, 'type', this.value)">
                         <option value="Multi Cam" ${curType === 'Multi Cam' ? 'selected' : ''}>🎯 Multi Cam</option>
                         <option value="Wristcam(L)" ${curType === 'Wristcam(L)' ? 'selected' : ''}>Wristcam(L)</option>
@@ -1076,10 +1076,11 @@
             tabContentFolders.style.display = 'flex';
             btnCopyCorrupt.style.display = 'none';
             btnExportCorruptCsv.style.display = 'none';
-            btnCopyCurrentDrive.style.display = 'inline-flex';
-            btnCopyAllDrives.style.display = activeDrives.length > 1 ? 'inline-flex' : 'none';
-            btnCopyHoursCurrent.style.display = 'inline-flex';
-            btnCopyHoursAll.style.display = activeDrives.length > 1 ? 'inline-flex' : 'none';
+            const hasMultipleDrives = activeDrives.length > 1;
+            btnCopyCurrentDrive.style.display = hasMultipleDrives ? 'none' : 'inline-flex';
+            btnCopyAllDrives.style.display = hasMultipleDrives ? 'inline-flex' : 'none';
+            btnCopyHoursCurrent.style.display = hasMultipleDrives ? 'none' : 'inline-flex';
+            btnCopyHoursAll.style.display = hasMultipleDrives ? 'inline-flex' : 'none';
 
             timeFilterCard.style.display = scannerTab === 'recording9to13' ? 'flex' : 'none';
 

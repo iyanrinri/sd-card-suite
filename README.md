@@ -130,6 +130,7 @@ Buat file `~/.local/share/applications/sdcardscanner.desktop`:
 Name=SD Card Scanner
 Comment=Aplikasi reporting SD Card
 Exec=/path/lengkap/ke/dist/SDCardScanner/SDCardScanner
+Icon=/path/lengkap/ke/icon.png
 Terminal=false
 Type=Application
 Categories=Utility;

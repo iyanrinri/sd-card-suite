@@ -74,7 +74,14 @@
         let driveLabels = JSON.parse(localStorage.getItem('sdcard_suite_labels') || '{}');
         let driveTypes = JSON.parse(localStorage.getItem('sdcard_suite_types') || '{}');
         let driveDevices = JSON.parse(localStorage.getItem('sdcard_suite_devices') || '{}');
-        let businessNames = JSON.parse(localStorage.getItem('sdcard_suite_biz_names') || '[]');
+        let businessNames = (() => {
+            try {
+                const parsed = JSON.parse(localStorage.getItem('sdcard_suite_biz_names') || '[]');
+                return Array.isArray(parsed) ? parsed : [];
+            } catch {
+                return [];
+            }
+        })();
 
         function saveLabelsToStorage() {
             localStorage.setItem('sdcard_suite_labels', JSON.stringify(driveLabels));
@@ -175,14 +182,14 @@
         }
 
         function extractDeviceInfoAndDate(v, folder, sDate) {
-            let dName = v.hostname || '';
+            let dName = '';
             let dDate = '';
             const isMcap = (v.name && (v.name.toLowerCase().endsWith('.mcap') || v.name.toLowerCase().endsWith('.mcap.enc'))) || v.recording_id !== undefined;
             const parts = v.path ? v.path.split('/') : [];
             const recIdx = parts.findIndex(p => p.toLowerCase() === 'recording' && p !== parts[parts.length - 1]);
             
             if (recIdx !== -1 && recIdx + 1 < parts.length) {
-                if (!dName) dName = parts[recIdx + 1];
+                dName = parts[recIdx + 1];
                 if (!isMcap && recIdx + 2 < parts.length) {
                     const candidate = parts[recIdx + 2];
                     if (!candidate.toLowerCase().endsWith('.mp4') && 
@@ -198,7 +205,7 @@
             }
 
             if (!dName) {
-                dName = parts.length >= 3 ? parts[parts.length - 3] : (folder || 'Unknown');
+                dName = v.hostname || (parts.length >= 3 ? parts[parts.length - 3] : (folder || 'Unknown'));
             }
 
             if (isMcap) {
@@ -1431,7 +1438,9 @@
                 for (const [folder, folderData] of Object.entries(reportData.folders)) {
                     for (const v of (folderData.items || [])) {
                         const extracted = extractDeviceInfoAndDate(v, folder, uploadDateStr);
-                        const cmName = manualDevName || extracted.dName || 'Unknown';
+                        const cmName = (extracted.dName && extracted.dName !== 'Unknown')
+                            ? extracted.dName
+                            : (manualDevName || 'Unknown');
 
                         // Determine start and end timestamps (in ms)
                         const durSec = Number(v.duration) || 0;
@@ -1848,7 +1857,7 @@ function resetAllLocalData() {
     driveLabels = {};
     driveTypes = {};
     driveDevices = {};
-    businessNames = {};
+    businessNames = [];
     doReset();
     showToast('🗑️ Semua data lokal berhasil di-reset!', 'success');
 }

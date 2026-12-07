@@ -1574,6 +1574,10 @@
         }
 
         async function syncToDashboard() {
+            const btn = document.getElementById('btnSyncDashboard');
+            if (btn && btn.disabled) return;
+            const originalHtml = btn ? btn.innerHTML : '';
+
             try {
                 const apiUrl = window.__API_URL__;
                 if (!apiUrl) {
@@ -1581,23 +1585,114 @@
                     return;
                 }
 
-                const history = JSON.parse(localStorage.getItem('sdcard_suite_history') || '[]');
-                const targetItems = activeDrives.length > 0
-                    ? history.filter(h => activeDrives.includes(h.driveLabel))
-                    : history;
-
                 const hoursRows = [];
                 const summaryRows = [];
-                for (const item of targetItems) {
-                    if (item.hoursText) {
-                        for (const line of item.hoursText.split('\n')) {
-                            if (line.trim()) hoursRows.push(line.split('\t'));
+
+                if (activeDrives.length > 0) {
+                    const bizSummary = {};
+                    const nowMs = Date.now();
+                    const uploadDateStr = formatJakartaDateISO(nowMs);
+
+                    for (const label of activeDrives) {
+                        const driveData = scans[label];
+                        if (!driveData || driveData.status !== 'done') continue;
+
+                        const bizName = getBusinessNameForDrive(label) || label || 'Unknown';
+                        const driveType = getDriveTypeForDrive(label);
+
+                        if (!bizSummary[bizName]) {
+                            bizSummary[bizName] = { businessName: bizName, wristcamCount: 0, multicamCount: 0 };
+                        }
+                        if (driveType === 'Wristcam(L)' || driveType === 'Wristcam(R)') {
+                            bizSummary[bizName].wristcamCount += 1;
+                        } else {
+                            bizSummary[bizName].multicamCount += 1;
+                        }
+
+                        const reportData = getAutoDetectReportData(driveData);
+                        const folderSources = [reportData.folders, driveData.mcapData?.folders, driveData.allMp4?.folders];
+                        let targetFolders = {};
+                        for (const src of folderSources) {
+                            if (src && Object.keys(src).length > 0) {
+                                targetFolders = src;
+                                break;
+                            }
+                        }
+                        for (const [folder, folderData] of Object.entries(targetFolders)) {
+                            const items = folderData.items || [];
+                            if (items.length === 0) continue;
+                            let totalDur = 0;
+                            let minStart = null;
+                            let maxEnd = null;
+                            let cmName = getDeviceNameForDrive(label) || folder;
+                            for (const v of items) {
+                                const dur = Number(v.duration) || 0;
+                                totalDur += dur;
+                                const ext = extractDeviceInfoAndDate(v, folder, uploadDateStr);
+                                if (!getDeviceNameForDrive(label) && ext.dName) cmName = ext.dName;
+                                const sMs = v.started_epoch_ms ? (Number(v.started_epoch_ms) > 1e11 ? Number(v.started_epoch_ms) : Number(v.started_epoch_ms) * 1000) : (v.lastModified || nowMs);
+                                const eMs = sMs + dur * 1000;
+                                if (minStart === null || sMs < minStart) minStart = sMs;
+                                if (maxEnd === null || eMs > maxEnd) maxEnd = eMs;
+                            }
+                            const startRecDate = formatUTCDateISO(minStart) || uploadDateStr;
+                            const endRecDate = formatUTCDateISO(maxEnd) || uploadDateStr;
+                            hoursRows.push([
+                                bizName,
+                                uploadDateStr,
+                                cmName,
+                                startRecDate,
+                                formatUTCTimeHMS(minStart),
+                                endRecDate,
+                                formatUTCTimeHMS(maxEnd),
+                                String(items.length),
+                                formatDurationDec(totalDur).replace('.', ','),
+                                formatHoursHM(totalDur)
+                            ]);
                         }
                     }
-                    if (item.summaryText) {
-                        for (const line of item.summaryText.split('\n')) {
-                            if (line.trim()) summaryRows.push(line.split('\t').slice(0, 5));
+
+                    for (const item of Object.values(bizSummary).sort((a, b) => a.businessName.localeCompare(b.businessName))) {
+                        const totalSd = item.wristcamCount + item.multicamCount;
+                        summaryRows.push([
+                            item.businessName,
+                            item.wristcamCount,
+                            item.multicamCount,
+                            totalSd,
+                            'Done'
+                        ]);
+                    }
+                } else {
+                    const history = JSON.parse(localStorage.getItem('sdcard_suite_history') || '[]');
+                    const bizSummary = {};
+                    for (const item of history) {
+                        if (item.hoursText) {
+                            for (const line of item.hoursText.split('\n')) {
+                                if (line.trim()) hoursRows.push(line.split('\t'));
+                            }
                         }
+                        if (item.summaryText) {
+                            for (const line of item.summaryText.split('\n')) {
+                                if (!line.trim()) continue;
+                                const cols = line.split('\t');
+                                const bizName = cols[0] || 'Unknown';
+                                if (!bizSummary[bizName]) {
+                                    bizSummary[bizName] = { businessName: bizName, wristcamCount: 0, multicamCount: 0 };
+                                }
+                                bizSummary[bizName].wristcamCount += Number(cols[1]) || 0;
+                                bizSummary[bizName].multicamCount += Number(cols[2]) || 0;
+                            }
+                        }
+                    }
+                    for (const item of Object.values(bizSummary).sort((a, b) => a.businessName.localeCompare(b.businessName))) {
+                        const totalSd = item.wristcamCount + item.multicamCount;
+                        summaryRows.push([
+                            item.businessName,
+                            item.wristcamCount,
+                            item.multicamCount,
+                            totalSd,
+                            'Done'
+                        ]);
                     }
                 }
 
@@ -1606,7 +1701,10 @@
                     return;
                 }
 
-                showToast(`Mengirim ${hoursRows.length} baris Hours & ${summaryRows.length} baris SD Card ke Google Sheet...`, "info");
+                if (btn) {
+                    btn.disabled = true;
+                    btn.innerHTML = '<span class="btn-spinner"></span> Syncing...';
+                }
 
                 await fetch(apiUrl, {
                     method: 'POST',
@@ -1624,6 +1722,11 @@
                 doReset();
             } catch (err) {
                 showToast(`❌ Error: ${err.message || 'Koneksi gagal'}`, "error");
+            } finally {
+                if (btn) {
+                    btn.disabled = false;
+                    btn.innerHTML = originalHtml;
+                }
             }
         }
 

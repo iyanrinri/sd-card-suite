@@ -86,9 +86,12 @@ python app.py
 
 ### Build menjadi `.exe` (Windows)
 ```powershell
+npm run build
 .venv\Scripts\activate
-pyinstaller --noconfirm --windowed --add-data "dist;dist" --name "SDCardScanner" app.py
+pyinstaller SDCardScanner.spec --noconfirm
 ```
+*(Atau jika build tanpa `.spec`, pastikan menambahkan `--icon="logo.ico"` agar icon aplikasi tetap terpasang: `pyinstaller --noconfirm --windowed --icon="logo.ico" --add-data "dist;dist" --name "SDCardScanner" app.py`)*
+
 Hasil `.exe` berada di `dist\SDCardScanner\SDCardScanner.exe`.
 
 ---

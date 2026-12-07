@@ -136,7 +136,7 @@ if __name__ == "__main__":
     entrypoint = get_entrypoint()
     bridge = ApiBridge()
     webview.create_window(
-        title="SD Card Scanner Suite",
+        title="SD Card Scanner Suite MANUKAL",
         url=entrypoint,
         width=1200,
         height=820,

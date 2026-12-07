@@ -121,6 +121,7 @@ python app.py
 
 ### Build menjadi Binary Linux
 ```bash
+npm run build
 source .venv/bin/activate
 pyinstaller --noconfirm --windowed --add-data "dist:dist" --name "SDCardScanner" app.py
 ```
@@ -133,7 +134,7 @@ Buat file `~/.local/share/applications/sdcardscanner.desktop`:
 Name=SD Card Scanner
 Comment=Aplikasi reporting SD Card
 Exec=/path/lengkap/ke/dist/SDCardScanner/SDCardScanner
-Icon=/path/lengkap/ke/icon.png
+Icon=/path/lengkap/ke/logo.jpg
 Terminal=false
 Type=Application
 Categories=Utility;

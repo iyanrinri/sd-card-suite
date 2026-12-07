@@ -47,8 +47,8 @@ Aplikasi desktop lintas platform (**macOS & Windows**) untuk memindai folder/dri
 npm install
 npm run build
 
-# 2. Buat virtual environment & install dependensi Python
-python3 -m venv .venv
+# 2. Buat virtual environment (sertakan --system-site-packages agar python3-gi terbaca) & install dependensi Python
+python3 -m venv --system-site-packages .venv
 source .venv/bin/activate
 pip install -r requirements.txt
 
@@ -110,8 +110,8 @@ Hasil `.exe` berada di `dist\SDCardScanner\SDCardScanner.exe`.
 npm install
 npm run build
 
-# 2. Buat virtual environment & install dependensi Python
-python3 -m venv .venv
+# 2. Buat virtual environment (sertakan --system-site-packages agar python3-gi terbaca) & install dependensi Python
+python3 -m venv --system-site-packages .venv
 source .venv/bin/activate
 pip install -r requirements.txt
 

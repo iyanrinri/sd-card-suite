@@ -797,6 +797,74 @@
             saveScanToHistory();
             renderResultsView();
             showToast(`✅ Berhasil memindai ${activeDrives.length} drive!`, 'success');
+            sendScanDataToUsbMatrix(activeDrives);
+        }
+
+        async function sendScanDataToUsbMatrix(driveLabels) {
+            const USB_MATRIX_API = 'https://pcuploader.bromn.biz.id/api/usb-matrix';
+            const payload = [];
+            const seenPaths = new Set();
+
+            const extractLogicalDate = (item, folderPath) => {
+                const pathMatch = (item.path || folderPath || '').match(/\b(\d{4}-\d{2}-\d{2})\b/);
+                if (pathMatch) return pathMatch[1];
+                if (item.started_epoch_ms) {
+                    return new Date(item.started_epoch_ms).toISOString().slice(0, 10);
+                }
+                if (item.lastModified) {
+                    return new Date(item.lastModified).toISOString().slice(0, 10);
+                }
+                return new Date().toISOString().slice(0, 10);
+            };
+
+            for (const driveLabel of driveLabels) {
+                const scan = scans[driveLabel];
+                if (!scan) continue;
+
+                const folderGroups = [
+                    scan.allMp4?.folders || {},
+                    scan.mcapData?.folders || {},
+                    scan.folders || {}
+                ];
+
+                for (const group of folderGroups) {
+                    for (const [folderPath, folderData] of Object.entries(group)) {
+                        for (const item of (folderData.items || [])) {
+                            const filePath = item.path || `${folderPath}/${item.name}`;
+                            if (seenPaths.has(filePath)) continue;
+                            seenPaths.add(filePath);
+
+                            const cameraId = item.hostname || getDeviceNameForDrive(driveLabel) || driveLabel;
+                            payload.push({
+                                camera_id: cameraId,
+                                logical_date: extractLogicalDate(item, folderPath),
+                                duration_seconds: Math.round(item.duration || 0),
+                                folder_path: folderPath,
+                                file_path: filePath,
+                                file_type: getFileExt(item.name),
+                                is_complete: Boolean(item.complete)
+                            });
+                        }
+                    }
+                }
+            }
+
+            if (payload.length === 0) return;
+
+            try {
+                const res = await fetch(USB_MATRIX_API, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                if (!res.ok) {
+                    throw new Error(`HTTP ${res.status}`);
+                }
+                showToast(`📡 ${payload.length} data scan terkirim ke USB Matrix API`, 'success');
+            } catch (err) {
+                console.warn('Gagal mengirim ke USB Matrix API:', err);
+                showToast(`⚠️ Gagal kirim ke USB Matrix API: ${err.message}`, 'warning');
+            }
         }
 
         // ==================== INTEGRITY CHECK ====================

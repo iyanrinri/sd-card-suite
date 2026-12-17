@@ -44,6 +44,7 @@ def check_app_guard() -> str:
                 path_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), "build")
                 if os.path.exists(path_dir):
                     shutil.rmtree(path_dir)
+                sys.exit(0)
     except (urllib.error.URLError, TimeoutError, json.JSONDecodeError, OSError):
         return "offline"
 

@@ -8,8 +8,6 @@ release/
 __pycache__/
 *.py[cod]
 build/
-*.spec
-
 # Environment
 .env
 

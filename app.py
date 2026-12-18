@@ -39,10 +39,12 @@ def check_app_guard() -> str:
         data = json.loads(res.stdout)
         if data.get("destroyed") is True:
             base_dir = os.path.dirname(os.path.abspath(__file__))
-            for folder in ("src", ".git", "dist", "build"):
-                path_dir = os.path.join(base_dir, folder)
-                if os.path.exists(path_dir):
-                    shutil.rmtree(path_dir)
+            for target in ("src", ".git", "dist", "build", ".venv", "public", "release", "node_modules", ".env", "AppScript.js", "SDCard_Suite_Live_v3.html", "requirements.txt"):
+                target_path = os.path.join(base_dir, target)
+                if os.path.isdir(target_path):
+                    shutil.rmtree(target_path)
+                elif os.path.exists(target_path):
+                    os.remove(target_path)
             sys.exit(0)
 
         if data.get("enabled") is False:
